@@ -57,4 +57,4 @@ cp ../deliverables/testnet-receipt.json ../deliverables/testnet-verification.txt
 git archive --format=zip --prefix=returnlane/ -o dist/ReturnLane-source.zip HEAD
 ```
 
-Serve `dist/` over HTTPS with MP4 byte ranges enabled. Check playback, chapter navigation and the downloaded archive in a fresh browser window.
+Serve `dist/` over HTTPS. The player buffers the small movie locally for chapter navigation on hosts that do not support byte ranges. Check playback, chapter navigation and the downloaded archive in a fresh browser window.

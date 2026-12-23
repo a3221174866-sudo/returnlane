@@ -14,7 +14,7 @@ a,button{color:#125340;font-weight:600;text-underline-offset:4px;text-decoration
 nav a{padding:11px 20px;color:white;background:#0a4835;text-decoration:none;border-radius:10px;font-size:15px}
 h1{font-size:clamp(33px,4vw,51px);font-weight:650;line-height:1.08;letter-spacing:-.055em;margin:35px 0 12px}
 p{margin:6px 0 21px;color:#465b51}section{display:grid;grid-template-columns:minmax(0,1fr) 262px;gap:22px;margin-bottom:22px}
-video{width:100%;background:#0d3026;display:block;aspect-ratio:16/9;border-radius:16px;box-shadow:0 6px 20px #0a311512}
+figure{position:relative;margin:0}output{position:absolute;bottom:12px;left:12px;background:#10392e;color:#fff;border-radius:8px;padding:7px 12px;font-size:14px;pointer-events:none}output:empty{display:none}video{width:100%;background:#0d3026;display:block;aspect-ratio:16/9;border-radius:16px;box-shadow:0 6px 20px #0a311512}
 aside,footer{background:white;border-radius:16px;border:1px solid #dfe6e0;padding:20px}
 h2{font-size:19px;letter-spacing:-.6px;margin:0 0 14px}
 button{font:inherit;border:0;background:none;cursor:pointer;width:100%;padding:10px;gap:16px;border-radius:8px;text-align:left}
@@ -31,7 +31,7 @@ footer h2{margin:0 8px 0 0}
 <h1>Three tickets. Four transfers. One refund.</h1>
 <p>Stellar Testnet · 2 min 20 sec · English captions · No audio</p>
 <section>
-<video controls playsinline preload="metadata" poster="./ReturnLane-cover.png" src="./ReturnLane-demo.mp4" aria-label="ReturnLane checkout and refund walkthrough with English captions"></video>
+<figure><video muted playsinline preload="auto" poster="./ReturnLane-cover.png" aria-label="ReturnLane checkout and refund walkthrough with English captions"></video><output aria-live="polite">Loading video…</output></figure>
 <aside>
 <h2>Jump to a step</h2>
 <div>
@@ -59,14 +59,63 @@ footer h2{margin:0 8px 0 0}
 <script>
 const player=document.querySelector('video')
 const steps=Array.from(document.querySelectorAll('button'))
-for(const step of steps) step.addEventListener('click',async()=>{
-  player.currentTime=Number(step.dataset.at)
-  await player.play()
+const statusText=document.querySelector('output')
+let pending, mediaURL
+function highlight(step) {
+  for(const item of steps) item.setAttribute('aria-current',String(item===step))
+}
+async function playStep() {
+  if(!pending || !player.readyState) return
+  player.currentTime=Number(pending.dataset.at)
+  pending=undefined
+  try { await player.play() } catch { statusText.textContent='Press play to start this chapter.' }
+}
+for(const step of steps) step.addEventListener('click',()=>{
+  pending=step
+  highlight(step)
+  if(!player.readyState) statusText.textContent='Loading chapter '+step.querySelector('span').textContent+'…'
+  playStep()
 })
 player.addEventListener('timeupdate',()=>{
-  const active=steps.filter(s=>Number(s.dataset.at)<=player.currentTime).at(-1)
-  for(const step of steps)step.setAttribute('aria-current',String(step===active))
+  if(!pending) highlight(steps.filter(s=>Number(s.dataset.at)<=player.currentTime).at(-1))
 })
+player.addEventListener('loadedmetadata',()=>{
+  player.controls=true
+  statusText.textContent=''
+  playStep()
+})
+player.addEventListener('playing',()=>statusText.textContent='')
+player.addEventListener('error',()=>statusText.textContent='Use the Video download link below.')
+// A small local Blob keeps chapters seekable on hosts that ignore byte ranges.
+async function loadMovie() {
+  try {
+    const response=await fetch('./ReturnLane-demo.mp4')
+    if(!response.ok || !response.body) throw Error()
+    const length=Number(response.headers.get('content-length'))
+    const reader=response.body.getReader()
+    const chunks=[]
+    let total=0,shown=0
+    while(true) {
+      const {done,value}=await reader.read()
+      if(done)break
+      chunks.push(value)
+      total+=value.byteLength
+      const percent=length?Math.floor(100*total/length):0
+      if(percent>=shown+5) {
+        const title=pending?'chapter '+pending.querySelector('span').textContent:'video'
+        statusText.textContent='Loading '+title+' · '+percent+'%'
+        shown=percent
+      }
+    }
+    mediaURL=URL.createObjectURL(new Blob(chunks,{type:'video/mp4'}))
+    player.src=mediaURL
+  } catch {
+    player.controls=true
+    player.src='./ReturnLane-demo.mp4'
+    statusText.textContent='Streaming video. Chapter jumps may be limited.'
+  }
+}
+loadMovie()
 </script>
 </body>
 </html>
