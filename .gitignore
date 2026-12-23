@@ -1,0 +1,13 @@
+.env*
+!.env.example
+*.key
+*.pem
+node_modules/
+dist/
+target/
+.vercel/
+.stellar/
+.DS_Store
+*.log
+coverage/
+test_snapshots/
