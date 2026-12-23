@@ -74,3 +74,22 @@ test('both provider formats return only a validated classification', async () =>
     assert.deepEqual(r, { engine: 'model', intent: 'review' })
   }
 })
+test('invalid configuration stays on rules without a request', async () => {
+  for (const url of ['invalid', 'http://example.org/intent']) {
+    let calls = 0
+    const result = await classify(
+      defaultNote,
+      {
+        RETURNLANE_API_URL: url,
+        RETURNLANE_MODEL: 'unit-test',
+        RETURNLANE_API_KEY: 'unit-test',
+      },
+      async () => {
+        calls++
+        throw new Error()
+      },
+    )
+    assert.deepEqual(result, { engine: 'rules', intent: 'return' })
+    assert.equal(calls, 0)
+  }
+})

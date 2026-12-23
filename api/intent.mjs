@@ -9,9 +9,14 @@ let quota = 0,
 export async function classify(note, env, request = fetch) {
   const local = { intent: rules(note), engine: 'rules' }
   if (!env.RETURNLANE_API_KEY || !env.RETURNLANE_MODEL) return local
-  const endpt = new URL(
-    env.RETURNLANE_API_URL || 'https://api.openai.com/v1/chat/completions',
-  )
+  let endpt
+  try {
+    endpt = new URL(
+      env.RETURNLANE_API_URL || 'https://api.openai.com/v1/chat/completions',
+    )
+  } catch {
+    return local
+  }
   if (
     endpt.protocol !== 'https:' &&
     !['localhost', '127.0.0.1'].includes(endpt.hostname)

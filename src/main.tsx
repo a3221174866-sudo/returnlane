@@ -44,7 +44,12 @@ const money = (n: number) => n.toFixed(2)
 const short = (s: string, k = 6) => s.slice(0, k) + '…' + s.slice(-k)
 function Link({ url, children }: { url: string; children: React.ReactNode }) {
   return (
-    <a target="_blank" rel="noreferrer" href={url}>
+    <a
+      target="_blank"
+      rel="noreferrer"
+      href={url}
+      aria-label={children ? undefined : 'View on Stellar Expert'}
+    >
       {children}
       <ArrowUpRight size={14} />
     </a>
@@ -863,6 +868,13 @@ function App() {
                 excess, and only to the payer. The test account covers network
                 fees.
               </p>
+              {import.meta.env.VITE_SHOWCASE === 'true' && (
+                <p>
+                  <Link url="./watch.html">
+                    Watch the demo and download the source
+                  </Link>
+                </p>
+              )}
               <Link url={txLink(config.deploy)}>
                 View the deployed contract transaction
               </Link>
