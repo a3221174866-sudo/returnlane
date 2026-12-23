@@ -44,3 +44,17 @@ stellar contract extend --wasm-hash "$HASH" --network testnet --source returnlan
 Record the actual upload and deployment hashes from CLI output. Replace the deployment values in `src/network.ts`, then run `node scripts/testnet.mjs --save` to generate a matching reference receipt. Run `npm run verify` before publishing. Update receipt links in documentation. The refresh script spends only free Testnet tokens.
 
 Keep the contract code and instance live through judging. Deployment-time extensions move the initial storage cost away from checkout. The payment client refuses fees above one test XLM. If it stops on this guard, inspect rent, network status and TTL before re-running it. A network reset can invalidate all Testnet data. Never relabel old evidence as a fresh run.
+
+## Optional video companion
+
+The standard build runs independently of the movie. The public release adds an optional chapter player. With the release files in a sibling `deliverables` directory, build it from a clean Git checkout as follows.
+
+```sh
+VITE_STATIC=true VITE_SHOWCASE=true npm run build
+cp docs/watch.html dist/
+cp ../deliverables/ReturnLane-cover.png ../deliverables/ReturnLane-demo.mp4 ../deliverables/ReturnLane.en.srt ../deliverables/ReturnLane-script.md dist/
+cp ../deliverables/testnet-receipt.json ../deliverables/testnet-verification.txt dist/
+git archive --format=zip --prefix=returnlane/ -o dist/ReturnLane-source.zip HEAD
+```
+
+Serve `dist/` over HTTPS with MP4 byte ranges enabled. Check playback, chapter navigation and the downloaded archive in a fresh browser window.
