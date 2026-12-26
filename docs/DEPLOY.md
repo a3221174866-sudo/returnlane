@@ -53,8 +53,14 @@ The standard build runs independently of the movie. The public release adds an o
 VITE_STATIC=true VITE_SHOWCASE=true npm run build
 cp docs/watch.html dist/
 cp ../deliverables/ReturnLane-cover.png ../deliverables/ReturnLane-demo.mp4 ../deliverables/ReturnLane.en.srt ../deliverables/ReturnLane-script.md dist/
-cp ../deliverables/testnet-receipt.json ../deliverables/testnet-verification.txt dist/
+cp ../deliverables/reconciliation.csv ../deliverables/testnet-receipt.json ../deliverables/testnet-verification.txt dist/
 git archive --format=zip --prefix=returnlane/ -o dist/ReturnLane-source.zip HEAD
 ```
 
 Serve `dist/` over HTTPS. The player buffers the small movie locally for chapter navigation on hosts that do not support byte ranges. Check playback, chapter navigation and the downloaded archive in a fresh browser window.
+
+## Preparing the release
+
+The link `./#recording` opens the exact checkout shown in the movie. After running the static build, `npm run portable` writes `portable/ReturnLane.html` separately with scripts, fonts, mark, two example receipts and their event snapshots embedded. Open it directly or serve it over HTTPS. Live actions require connectivity and a browser that permits Testnet access. The portable build omits the film and optional model endpoint.
+
+If you refresh either example, regenerate its archived data while RPC events are still available. Write to a temporary path and validate first. For the default example, run `node scripts/archive.mjs src/receipt.json > new-events.json` and replace `src/archive.json` with the checked result. For the recorded example, pass `docs/recording.json` and update `docs/recording-events.json`, the CSV, media, public links and assertions in the read-only browser test together. Keep older runs identifiable by ledger number. Re-run tests before publishing.

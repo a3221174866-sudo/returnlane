@@ -29,17 +29,25 @@ import {
   Split,
   AlertCircle,
 } from 'lucide-react'
+import { AuditPanel } from './AuditPanel'
 import { Flow } from './Flow'
 import { config, explorer, txLink, type Run, type Order } from './network'
 import type { Probe } from './chain'
 import { advise, decide, defaultNote } from './policy.mjs'
 import receipt from './receipt.json'
+import videoReceipt from '../docs/recording.json'
 import './style.css'
 
 const loadChain = () => import('./chain')
 type Keys = ReturnType<typeof import('./chain').newBuyer>
 type Page = 'Workspace' | 'Receipts' | 'Safeguards'
 const saved: Run = receipt
+const recording: Run = videoReceipt
+const examples = [saved, recording]
+const fromMovie = location.hash === '#recording'
+const initialRun = fromMovie ? recording : saved
+const isExample = (r: Run) =>
+  examples.some((item) => item.payment.hash === r.payment.hash)
 const money = (n: number) => n.toFixed(2)
 const short = (s: string, k = 6) => s.slice(0, k) + '…' + s.slice(-k)
 function Link({ url, children }: { url: string; children: React.ReactNode }) {
@@ -150,17 +158,18 @@ function exportFile(run: Run) {
   setTimeout(() => URL.revokeObjectURL(a.href), 2000)
 }
 function App() {
-  const [run, setRun] = useState<Run>(saved)
+  const [run, setRun] = useState<Run>(initialRun)
   const [history, setHistory] = useState<Run[]>(() => {
     try {
       return JSON.parse(localStorage.getItem('rl.history') || '[]').filter(
-        (r: Run) => r.orders?.length === 3 && r.payment?.hash,
+        (r: Run) => r.orders?.length === 3 && r.payment?.hash && !isExample(r),
       )
     } catch {
       return []
     }
   })
-  const [page, setPage] = useState<Page>('Workspace')
+  const [page, setPage] = useState<Page>(fromMovie ? 'Receipts' : 'Workspace')
+  const [autoAudit, setAutoAudit] = useState(fromMovie)
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
   const [pending, setPending] = useState('')
@@ -170,19 +179,26 @@ function App() {
   const [extra, setExtra] = useState(6)
   const [note, setNote] = useState(defaultNote)
   const [draft, setDraft] = useState('')
-  const [plan, setPlan] = useState(() => decide(saved.orders[0], defaultNote))
+  const [plan, setPlan] = useState(() =>
+    decide(initialRun.orders[0], defaultNote),
+  )
   const [lastCheck, setLastCheck] = useState('')
   const [online, setOnline] = useState<boolean | null>(null)
+  // Notes stay in memory. Unfinished orders reopened in another tab need a fresh review.
+  const reviews = useRef(
+    new Map<string, { message: string; plan: ReturnType<typeof decide> }>(),
+  )
   const keys = useRef(new Map<string, Keys>())
   const lock = useRef(false)
   const [resume, setResume] = useState<null | (() => Promise<void>)>(null)
   const first = run.orders[0],
-    archived = run.payment.hash === saved.payment.hash,
+    archived = isExample(run),
     done = !!run.refund
   const excess = first.received - first.settled
   const total = run.orders.reduce((n, o) => n + o.received, 0)
   const choosePage = (next: Page) => {
     if (busy) return
+    setAutoAudit(false)
     setPage(next)
     setLastCheck('')
     if (!resume) setError('')
@@ -190,7 +206,7 @@ function App() {
   }
   const remember = (data: Run) => {
     setRun(data)
-    if (data.payment.hash === saved.payment.hash) return
+    if (isExample(data)) return
     setHistory((list) => {
       const history = [
         data,
@@ -252,7 +268,12 @@ function App() {
         setNote(defaultNote)
         setPlan(decide(data.orders[0], defaultNote))
         setBusy('Reviewing the overpayment')
-        setPlan(await advise(data.orders[0], defaultNote))
+        const initial = await advise(data.orders[0], defaultNote)
+        reviews.current.set(data.payment.hash, {
+          message: defaultNote,
+          plan: initial,
+        })
+        setPlan(initial)
       }
       const r = await c.pay(key, extra, ids, (h) => {
         setPending(h)
@@ -322,7 +343,9 @@ function App() {
     setModal(null)
     task('Classifying the request', async () => {
       setNote(msg)
-      setPlan(await advise(first, msg))
+      const reviewed = await advise(first, msg)
+      reviews.current.set(run.payment.hash, { message: msg, plan: reviewed })
+      setPlan(reviewed)
     })
   }
   const checks: [Probe, string, string][] = [
@@ -464,9 +487,12 @@ function App() {
                   </h2>
                   <button
                     className="text"
-                    onClick={() => choosePage('Receipts')}
+                    onClick={() => {
+                      choosePage('Receipts')
+                      setAutoAudit(done)
+                    }}
                   >
-                    View receipts
+                    {done ? 'Verify receipt' : 'View receipts'}
                     <ArrowUpRight size={15} />
                   </button>
                 </div>
@@ -617,6 +643,17 @@ function App() {
               <span>
                 <LockKeyhole size={14} /> Test XLM only · No wallet needed
               </span>
+              {import.meta.env.VITE_SHOWCASE === 'true' && (
+                <a
+                  className="watch-link"
+                  target="_blank"
+                  rel="noreferrer"
+                  href="./watch.html"
+                >
+                  <Play size={13} />
+                  Watch demo · 2:26
+                </a>
+              )}
               <button className="text" onClick={() => setModal('help')}>
                 How it works <ChevronRight size={14} />
               </button>
@@ -696,17 +733,24 @@ function App() {
                 disabled={locked}
                 value={run.payment.hash}
                 onChange={(e) => {
-                  const r = [saved, ...history].find(
+                  const r = [...examples, ...history].find(
                     (r) => r.payment.hash === e.target.value,
                   )!
                   setRun(r)
-                  setPlan(decide(r.orders[0], defaultNote))
-                  setNote(defaultNote)
+                  setAutoAudit(false)
+                  const prior = reviews.current.get(r.payment.hash)
+                  setPlan(prior?.plan ?? decide(r.orders[0], ''))
+                  setNote(prior?.message ?? '')
                 }}
               >
-                {[...history, saved].map((r) => (
+                {[...history, ...examples].map((r) => (
                   <option key={r.payment.hash} value={r.payment.hash}>
-                    {r === saved ? 'Saved run' : 'Ledger'} #{r.payment.ledger}
+                    {r === saved
+                      ? 'Saved run'
+                      : r === recording
+                        ? 'Video run'
+                        : 'Ledger'}{' '}
+                    #{r.payment.ledger}
                   </option>
                 ))}
               </select>
@@ -716,6 +760,13 @@ function App() {
               {run.orders.reduce((n, o) => n + o.settled, 0)} XLM settled ·{' '}
               {first.returned} XLM returned · {excess - first.returned} XLM held
             </p>
+            <AuditPanel
+              key={run.payment.hash}
+              run={run}
+              saved={archived}
+              video={run.payment.hash === recording.payment.hash}
+              auto={autoAudit}
+            />
             <Field
               name={'Checkout · Ledger ' + run.payment.ledger}
               value={run.payment.hash}
@@ -867,6 +918,12 @@ function App() {
                 The agent can flag a request. Only the contract can release the
                 excess, and only to the payer. The test account covers network
                 fees.
+              </p>
+              <h3>4. Check the receipt</h3>
+              <p>
+                Select Verify receipt to read the transfers from Stellar. Switch
+                between Amounts only and With order IDs. The saved run also
+                includes an archive for offline comparison.
               </p>
               {import.meta.env.VITE_SHOWCASE === 'true' && (
                 <p>

@@ -11,3 +11,4 @@ target/
 *.log
 coverage/
 test_snapshots/
+portable/

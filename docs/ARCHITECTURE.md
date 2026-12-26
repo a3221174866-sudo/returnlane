@@ -1,6 +1,6 @@
 # Checkout protocol and trust boundaries
 
-A ticket operator can receive four deposits for three equal-price orders. Matching by value loses the association between the two installments. Protocol 30 lets one contract accept the same native asset at distinct muxed contract addresses. The W address encodes a contract and a 64-bit identifier. A W address has no separate token balance.
+A ticket operator can receive four deposits for three equal-price orders. The amounts alone cannot identify which order received the two installments. Protocol 30 lets one contract accept the same native asset at distinct muxed contract addresses. The W address encodes a contract and a 64-bit identifier. A W address has no separate token balance.
 
 ```mermaid
 sequenceDiagram
@@ -43,3 +43,16 @@ sequenceDiagram
 - The UI shows one buyer acting through three orders. The contract supports independent payers on different orders. This demo does not issue admission credentials, handle chargebacks, reverse the merchant's share or redeem XLM for fiat.
 - The stock app is Testnet only. Public keys, amounts and order IDs are visible. Ten recent receipts at most are retained in local browser storage. Signing keys stay in memory. After a reload a fresh sponsor can cover the fee for a pending excess. Clearing browser data removes the local receipt list.
 - Random order IDs reduce accidental collisions. Production needs merchant-authorized reservations, admission inventory, origin verification, an indexer for interrupted checkouts, archival monitoring, audited upgrades and a policy for unsolicited transfers. An observer can reserve an unused public ID first. Never use this demo for real sales.
+
+## What does “six” measure?
+
+The operator has three distinct order numbers, one buyer and a fixed price of 24. Consider the four inbound values in event order. A ticket can accept installments until it reaches 24. Every ticket must settle, no deposit can be reused, and the model omits any other allocation convention. Without IDs, 30 and 24 must each stand alone, leaving 8 and 16 together. Assigning those three groups to three named tickets has six solutions. With the recorded IDs, only one survives. This is a property of the example. A merchant with a separate assignment channel has more information than the amounts-only baseline.
+
+The browser enumerates up to 3⁴ combinations in `src/audit.ts`. It stops branches on settlement. **Next example** cycles through the solutions, with A, B and C as hypothetical labels. The comparison only affects presentation. It never constructs a payment. The 1–50 XLM sweep runs locally on synthetic inputs. Only the receipts linked in the README constitute evidence of the corresponding live runs.
+
+## Scope of verification
+
+- **Verify on Stellar** asks the configured RPC for two successful transactions and three persistent records. It checks Testnet envelope hashes, closing metadata, asset events, muxed IDs, payer, merchant and amounts. The browser only accepts this demo's three-order pattern. It trusts the RPC server for status, state and event data.
+- **Replay archive** decodes previously captured XDR for a shipped example. It checks internal consistency only. It cannot establish current chain state or authenticate a history supplied by an untrusted publisher. Its CSV carries the source label `archive`. Local browser history contains receipts only.
+- **npm run verify** also checks the executable, settings, funding, contract arguments and fresh simulations. With expired RPC events it can use a reduced Horizon check for transactions. This still requires live contract storage. The browser explicitly reports a failed live check before offering archive replay.
+- The CSV has one row per order and excludes network fees. The ID has an `id-` prefix to avoid rounding in spreadsheets. The refund hash is populated on the overpaid row only. Buyer notes never appear in the export. Unfinished historical orders require a new note review after a reload.
